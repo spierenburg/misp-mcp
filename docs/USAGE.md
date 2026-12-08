@@ -153,6 +153,8 @@ Search tags by name. Tags classify events and attributes using standardised voca
 
 The name is matched in full, ignoring case, unless it contains `%` wildcards: `tlp` finds nothing, `%tlp%` finds every tag containing `tlp`. MISP also returns galaxy tags whose cluster value or synonym matches the name.
 
+A galaxy tag carries a short `GalaxyCluster` (`id`, `uuid`, `galaxy_id`, `type`, `value`). MISP returns the whole cluster with its relations, which can run to hundreds of KB per tag; use `search_galaxy_clusters` for the full entry.
+
 | Parameter | Type | Description |
 |---|---|---|
 | `tagname` | string | **Required.** Tag name; use `%` wildcards for a partial match |

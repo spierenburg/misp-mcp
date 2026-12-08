@@ -26,6 +26,26 @@ def _name_matches(name: str, pattern: str) -> bool:
     return True
 
 
+# MISP embeds the whole cluster in every galaxy tag it
+# returns, relations and meta included: one ATT&CK
+# intrusion set alone is over 300 KB.
+_CLUSTER_FIELDS = ("id", "uuid", "galaxy_id", "type", "value")
+
+
+def _trim_cluster(tag):
+    cluster = (
+        tag.get("GalaxyCluster") if isinstance(tag, dict) else None
+    )
+    if not isinstance(cluster, dict):
+        return tag
+    return {
+        **tag,
+        "GalaxyCluster": {
+            k: cluster[k] for k in _CLUSTER_FIELDS if k in cluster
+        },
+    }
+
+
 def register(mcp, get_client):
     """Register tag and taxonomy tools."""
 
@@ -47,6 +67,10 @@ def register(mcp, get_client):
         returns galaxy tags whose cluster value or synonym
         matches the name.
 
+        A galaxy tag carries a short GalaxyCluster (id, uuid,
+        galaxy_id, type, value); use search_galaxy_clusters
+        for the full entry.
+
         Args:
             tagname: Tag name; use % wildcards for a
                 partial match
@@ -62,15 +86,17 @@ def register(mcp, get_client):
             strict_tagname=False,
             pythonify=False,
         )
-        if strict and isinstance(result, list):
-            return [
+        if not isinstance(result, list):
+            return result
+        if strict:
+            result = [
                 t
                 for t in result
                 if _name_matches(
                     t.get("Tag", {}).get("name") or "", tagname
                 )
             ]
-        return result
+        return [_trim_cluster(t) for t in result]
 
     @mcp.tool()
     def list_taxonomies() -> list[dict]:

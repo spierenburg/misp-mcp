@@ -41,6 +41,39 @@ SAMPLE_WILDCARD_SEARCH = [
 ]
 
 
+# A galaxy tag as MISP 2.5 returns it: the cluster comes
+# with its meta and relations, which dominate the size.
+FULL_CLUSTER_TAG = {
+    "Tag": {
+        "id": "10507",
+        "name": 'misp-galaxy:threat-actor="APT28"',
+    },
+    "GalaxyCluster": {
+        "id": "29585",
+        "uuid": "5b4ee3ea-eee3-4c8e-8323-85ae32658754",
+        "galaxy_id": "97",
+        "type": "threat-actor",
+        "value": "APT28",
+        "tag_name": 'misp-galaxy:threat-actor="APT28"',
+        "description": "x" * 500,
+        "meta": {"synonyms": ["Sofacy", "Fancy Bear"]},
+        "GalaxyClusterRelation": [{"id": str(i)} for i in range(50)],
+        "TargetingClusterRelation": [{"id": "1"}],
+        "Galaxy": {"id": "97", "name": "Threat Actor"},
+        "Org": {"id": "0"},
+        "Orgc": {"id": "0"},
+    },
+}
+
+TRIMMED_CLUSTER = {
+    "id": "29585",
+    "uuid": "5b4ee3ea-eee3-4c8e-8323-85ae32658754",
+    "galaxy_id": "97",
+    "type": "threat-actor",
+    "value": "APT28",
+}
+
+
 def _payloads(result):
     return [json.loads(c.text) for c in result]
 
@@ -185,6 +218,65 @@ class TestSearchTags:
         result = await mcp_server.call_tool(
             "search_tags",
             {"tagname": "APT28", "strict": True},
+        )
+        assert _payloads(result) == [error]
+
+    @pytest.mark.asyncio
+    async def test_galaxy_cluster_is_trimmed(
+        self, mcp_server, mock_pymisp
+    ):
+        mock_pymisp.search_tags.return_value = [
+            {"Tag": {"id": "6210", "name": "APT28"}},
+            FULL_CLUSTER_TAG,
+        ]
+        result = await mcp_server.call_tool(
+            "search_tags", {"tagname": "APT28"}
+        )
+        assert _payloads(result) == [
+            {"Tag": {"id": "6210", "name": "APT28"}},
+            {
+                "Tag": FULL_CLUSTER_TAG["Tag"],
+                "GalaxyCluster": TRIMMED_CLUSTER,
+            },
+        ]
+
+    @pytest.mark.asyncio
+    async def test_strict_match_cluster_is_trimmed(
+        self, mcp_server, mock_pymisp
+    ):
+        mock_pymisp.search_tags.return_value = [
+            FULL_CLUSTER_TAG
+        ]
+        result = await mcp_server.call_tool(
+            "search_tags",
+            {"tagname": "%apt28%", "strict": True},
+        )
+        assert _payloads(result) == [
+            {
+                "Tag": FULL_CLUSTER_TAG["Tag"],
+                "GalaxyCluster": TRIMMED_CLUSTER,
+            }
+        ]
+
+    @pytest.mark.asyncio
+    async def test_trim_leaves_reply_unmodified(
+        self, mcp_server, mock_pymisp
+    ):
+        reply = [FULL_CLUSTER_TAG]
+        mock_pymisp.search_tags.return_value = reply
+        await mcp_server.call_tool(
+            "search_tags", {"tagname": "APT28"}
+        )
+        assert "meta" in reply[0]["GalaxyCluster"]
+
+    @pytest.mark.asyncio
+    async def test_non_strict_error_passes_through(
+        self, mcp_server, mock_pymisp
+    ):
+        error = {"errors": [403, {"message": "Forbidden"}]}
+        mock_pymisp.search_tags.return_value = error
+        result = await mcp_server.call_tool(
+            "search_tags", {"tagname": "APT28"}
         )
         assert _payloads(result) == [error]
 
