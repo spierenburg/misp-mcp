@@ -5,26 +5,22 @@ def register(mcp, get_client):
     """Register galaxy tools."""
 
     @mcp.tool()
-    def search_galaxies(
-        value: str,
-        with_clusters: bool = False,
-    ) -> dict:
+    def search_galaxies(value: str) -> dict:
         """Search MISP galaxies by name or description.
 
         Galaxies are knowledge bases of threat actors,
         malware, attack techniques (MITRE ATT&CK), tools,
-        and other threat intelligence concepts.
+        and other threat intelligence concepts. Results
+        carry no clusters; use search_galaxy_clusters or
+        get_galaxy for those.
 
         Args:
             value: Text to search for in galaxy names and
                 descriptions
-            with_clusters: Include cluster data in results
         """
         client = get_client()
         result = client.search_galaxy(
-            value=value,
-            withCluster=with_clusters,
-            pythonify=False,
+            value=value, pythonify=False
         )
         return result
 

@@ -1,6 +1,31 @@
 """Tag and taxonomy tools."""
 
 
+def _name_matches(name: str, pattern: str) -> bool:
+    """Match a tag name the way MISP's tag search does:
+    case-insensitive, with % wildcards. MISP also treats _
+    as a one-character wildcard; that is not handled here.
+    It never backtracks, so an untrusted pattern cannot
+    stall it."""
+    name = name.casefold()
+    first, *rest = pattern.casefold().split("%")
+    if not rest:
+        return name == first
+    *middle, last = rest
+    end = len(name) - len(last)
+    if not name.startswith(first) or not name.endswith(last):
+        return False
+    pos = len(first)
+    if pos > end:
+        return False
+    for part in middle:
+        pos = name.find(part, pos, end)
+        if pos < 0:
+            return False
+        pos += len(part)
+    return True
+
+
 def register(mcp, get_client):
     """Register tag and taxonomy tools."""
 
@@ -16,17 +41,18 @@ def register(mcp, get_client):
         (tlp:white), galaxies (misp-galaxy:threat-actor=
         "APT28"), and custom tags.
 
-        The name is matched in full unless it contains %
-        wildcards: "tlp" finds nothing, "%tlp%" finds every
-        tag containing "tlp". MISP also returns galaxy tags
-        whose cluster value or synonym matches the name.
+        The name is matched in full, ignoring case, unless
+        it contains % wildcards: "tlp" finds nothing,
+        "%tlp%" finds every tag containing "tlp". MISP also
+        returns galaxy tags whose cluster value or synonym
+        matches the name.
 
         Args:
             tagname: Tag name; use % wildcards for a
                 partial match
-            strict: Only return tags named exactly tagname,
-                dropping galaxy tags matched by cluster
-                value or synonym
+            strict: Only return tags whose own name matches
+                tagname, dropping galaxy tags matched by
+                cluster value or synonym
         """
         client = get_client()
         # MISP 2.5 matches a tag named "1" when
@@ -40,7 +66,9 @@ def register(mcp, get_client):
             return [
                 t
                 for t in result
-                if t.get("Tag", {}).get("name") == tagname
+                if _name_matches(
+                    t.get("Tag", {}).get("name") or "", tagname
+                )
             ]
         return result
 

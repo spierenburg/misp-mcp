@@ -151,12 +151,12 @@ Retrieve a specific object by ID with all its attributes.
 
 Search tags by name. Tags classify events and attributes using standardised vocabularies.
 
-The name is matched in full unless it contains `%` wildcards: `tlp` finds nothing, `%tlp%` finds every tag containing `tlp`. MISP also returns galaxy tags whose cluster value or synonym matches the name.
+The name is matched in full, ignoring case, unless it contains `%` wildcards: `tlp` finds nothing, `%tlp%` finds every tag containing `tlp`. MISP also returns galaxy tags whose cluster value or synonym matches the name.
 
 | Parameter | Type | Description |
 |---|---|---|
 | `tagname` | string | **Required.** Tag name; use `%` wildcards for a partial match |
-| `strict` | bool | Only return tags named exactly `tagname`, dropping galaxy tags matched by cluster value or synonym (default: false) |
+| `strict` | bool | Only return tags whose own name matches `tagname`, dropping galaxy tags matched by cluster value or synonym (default: false) |
 
 **Example prompts:**
 - "What TLP tags are available in MISP?"
@@ -193,7 +193,8 @@ Search MISP galaxies — knowledge bases of threat actors, malware families, ATT
 | Parameter | Type | Description |
 |---|---|---|
 | `value` | string | **Required.** Search term |
-| `with_clusters` | bool | Include cluster data (default: false) |
+
+Results carry no clusters; use `search_galaxy_clusters` or `get_galaxy` for those.
 
 **Example prompts:**
 - "Search MISP galaxies for MITRE ATT&CK"

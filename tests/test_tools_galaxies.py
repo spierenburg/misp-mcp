@@ -49,25 +49,19 @@ class TestSearchGalaxies:
         )
         mock_pymisp.search_galaxy.assert_called_once_with(
             value="threat actor",
-            withCluster=False,
             pythonify=False,
         )
 
     @pytest.mark.asyncio
-    async def test_search_with_clusters(
-        self, mcp_server, mock_pymisp
-    ):
-        mock_pymisp.search_galaxy.return_value = (
-            SAMPLE_GALAXY
-        )
-        await mcp_server.call_tool(
-            "search_galaxies",
-            {"value": "threat", "with_clusters": True},
-        )
-        call_kwargs = (
-            mock_pymisp.search_galaxy.call_args[1]
-        )
-        assert call_kwargs["withCluster"] is True
+    async def test_no_with_clusters_flag(self, mcp_server):
+        """galaxies search never returns clusters, and
+        PyMISP's withCluster only filters pythonified
+        results, so the flag could not do anything."""
+        tools = await mcp_server.list_tools()
+        [tool] = [
+            t for t in tools if t.name == "search_galaxies"
+        ]
+        assert "with_clusters" not in tool.inputSchema["properties"]
 
 
 class TestGetGalaxy:

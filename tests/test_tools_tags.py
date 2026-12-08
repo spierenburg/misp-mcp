@@ -1,8 +1,11 @@
 """Tests for tag and taxonomy tools."""
 
 import json
+import time
 
 import pytest
+
+from misp_mcp.tools.tags import _name_matches
 
 
 SAMPLE_TAGS = {
@@ -26,8 +29,48 @@ SAMPLE_TAG_SEARCH = [
 ]
 
 
+# The last entry is a galaxy tag MISP matched through a
+# cluster synonym; its own name does not contain "tlp".
+SAMPLE_WILDCARD_SEARCH = [
+    {"Tag": {"id": "9903", "name": "tlp:white"}},
+    {"Tag": {"id": "11505", "name": 'cossi:TLP="white"'}},
+    {
+        "Tag": {"id": "4242", "name": 'misp-galaxy:tool="X"'},
+        "GalaxyCluster": {"value": "X"},
+    },
+]
+
+
 def _payloads(result):
     return [json.loads(c.text) for c in result]
+
+
+@pytest.mark.parametrize(
+    ("name", "pattern", "expected"),
+    [
+        ("tlp:white", "tlp:white", True),
+        ("tlp:white", "TLP:WHITE", True),
+        ("tlp:white", "tlp", False),
+        ("tlp:white", "tlp%", True),
+        ("tlp:white", "%white", True),
+        ("tlp:white", "%:%", True),
+        ("tlp:white", "%x%", False),
+        ("tlp:white", "%", True),
+        ("abb", "ab%b", True),
+        ("ab", "ab%b", False),
+        ("a-b-c", "a%%c", True),
+        ("acb", "a%b%c", False),
+    ],
+)
+def test_name_matches(name, pattern, expected):
+    assert _name_matches(name, pattern) is expected
+
+
+def test_name_matches_is_linear_on_many_wildcards():
+    """A regex translation backtracks exponentially here."""
+    start = time.perf_counter()
+    assert not _name_matches("a" * 255, "%a" * 30 + "%b")
+    assert time.perf_counter() - start < 0.5
 
 SAMPLE_TAXONOMIES = [
     {"Taxonomy": {"id": "1", "namespace": "tlp"}},
@@ -107,6 +150,31 @@ class TestSearchTags:
             "search_tags", {"tagname": "APT28"}
         )
         assert _payloads(result) == SAMPLE_TAG_SEARCH
+
+    @pytest.mark.asyncio
+    async def test_strict_ignores_case(
+        self, mcp_server, mock_pymisp
+    ):
+        tag = {"Tag": {"id": "9903", "name": "tlp:white"}}
+        mock_pymisp.search_tags.return_value = [tag]
+        result = await mcp_server.call_tool(
+            "search_tags",
+            {"tagname": "TLP:WHITE", "strict": True},
+        )
+        assert _payloads(result) == [tag]
+
+    @pytest.mark.asyncio
+    async def test_strict_with_wildcard_keeps_matching_names(
+        self, mcp_server, mock_pymisp
+    ):
+        mock_pymisp.search_tags.return_value = (
+            SAMPLE_WILDCARD_SEARCH
+        )
+        result = await mcp_server.call_tool(
+            "search_tags",
+            {"tagname": "%tlp%", "strict": True},
+        )
+        assert _payloads(result) == SAMPLE_WILDCARD_SEARCH[:2]
 
     @pytest.mark.asyncio
     async def test_strict_error_passes_through(

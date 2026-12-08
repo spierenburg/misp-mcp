@@ -1,7 +1,6 @@
 """Event, attribute, and object search tools."""
 
 
-
 def register(mcp, get_client):
     """Register event/attribute/object tools."""
 
