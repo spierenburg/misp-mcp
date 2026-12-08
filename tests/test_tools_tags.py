@@ -56,7 +56,11 @@ FULL_CLUSTER_TAG = {
         "value": "APT28",
         "tag_name": 'misp-galaxy:threat-actor="APT28"',
         "description": "x" * 500,
-        "meta": {"synonyms": ["Sofacy", "Fancy Bear"]},
+        "meta": {
+            "synonyms": ["Sofacy", "Fancy Bear"],
+            "refs": ["https://example.org/apt28"],
+            "country": ["RU"],
+        },
         "GalaxyClusterRelation": [{"id": str(i)} for i in range(50)],
         "TargetingClusterRelation": [{"id": "1"}],
         "Galaxy": {"id": "97", "name": "Threat Actor"},
@@ -71,6 +75,7 @@ TRIMMED_CLUSTER = {
     "galaxy_id": "97",
     "type": "threat-actor",
     "value": "APT28",
+    "meta": {"synonyms": ["Sofacy", "Fancy Bear"]},
 }
 
 
@@ -255,6 +260,29 @@ class TestSearchTags:
             {
                 "Tag": FULL_CLUSTER_TAG["Tag"],
                 "GalaxyCluster": TRIMMED_CLUSTER,
+            }
+        ]
+
+    @pytest.mark.parametrize(
+        "meta", [None, {}, {"refs": ["x"]}, {"synonyms": []}]
+    )
+    @pytest.mark.asyncio
+    async def test_cluster_without_synonyms_has_no_meta(
+        self, mcp_server, mock_pymisp, meta
+    ):
+        cluster = {"id": "1", "value": "X"}
+        if meta is not None:
+            cluster["meta"] = meta
+        mock_pymisp.search_tags.return_value = [
+            {"Tag": {"id": "4242"}, "GalaxyCluster": cluster}
+        ]
+        result = await mcp_server.call_tool(
+            "search_tags", {"tagname": "X"}
+        )
+        assert _payloads(result) == [
+            {
+                "Tag": {"id": "4242"},
+                "GalaxyCluster": {"id": "1", "value": "X"},
             }
         ]
 

@@ -38,12 +38,12 @@ def _trim_cluster(tag):
     )
     if not isinstance(cluster, dict):
         return tag
-    return {
-        **tag,
-        "GalaxyCluster": {
-            k: cluster[k] for k in _CLUSTER_FIELDS if k in cluster
-        },
-    }
+    short = {k: cluster[k] for k in _CLUSTER_FIELDS if k in cluster}
+    # Synonyms show why a non-strict search matched the tag.
+    meta = cluster.get("meta")
+    if isinstance(meta, dict) and meta.get("synonyms"):
+        short["meta"] = {"synonyms": meta["synonyms"]}
+    return {**tag, "GalaxyCluster": short}
 
 
 def register(mcp, get_client):
@@ -67,9 +67,10 @@ def register(mcp, get_client):
         returns galaxy tags whose cluster value or synonym
         matches the name.
 
-        A galaxy tag carries a short GalaxyCluster (id, uuid,
-        galaxy_id, type, value); use search_galaxy_clusters
-        for the full entry.
+        A galaxy tag carries a short GalaxyCluster: id, uuid,
+        galaxy_id, type, value and meta.synonyms. For the
+        full entry, call search_galaxy_clusters with that
+        galaxy_id and value.
 
         Args:
             tagname: Tag name; use % wildcards for a
