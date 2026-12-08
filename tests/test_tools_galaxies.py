@@ -1,6 +1,10 @@
 """Tests for galaxy tools."""
 
+import json
+from unittest.mock import MagicMock
+
 import pytest
+from pymisp import PyMISP
 
 
 SAMPLE_GALAXY = {
@@ -20,6 +24,16 @@ SAMPLE_CLUSTER = {
         "galaxy_id": "1",
     }
 }
+
+
+SAMPLE_GALAXY_WITH_CLUSTERS = {
+    **SAMPLE_GALAXY,
+    "GalaxyCluster": [SAMPLE_CLUSTER["GalaxyCluster"]],
+}
+
+
+def _payloads(result):
+    return [json.loads(c.text) for c in result]
 
 
 class TestSearchGalaxies:
@@ -68,24 +82,47 @@ class TestGetGalaxy:
             "get_galaxy", {"galaxy_id": 1}
         )
         mock_pymisp.get_galaxy.assert_called_once_with(
-            1, withCluster=True, pythonify=False
+            1, pythonify=False
         )
 
     @pytest.mark.asyncio
-    async def test_get_without_clusters(
+    async def test_default_omits_clusters(
         self, mcp_server, mock_pymisp
     ):
-        mock_pymisp.get_galaxy.return_value = (
-            SAMPLE_GALAXY
+        mock_pymisp.get_galaxy.return_value = dict(
+            SAMPLE_GALAXY_WITH_CLUSTERS
         )
-        await mcp_server.call_tool(
+        result = await mcp_server.call_tool(
+            "get_galaxy", {"galaxy_id": 1}
+        )
+        [payload] = _payloads(result)
+        assert "GalaxyCluster" not in payload
+        assert payload["Galaxy"]["id"] == "1"
+
+    @pytest.mark.asyncio
+    async def test_with_clusters_keeps_them(
+        self, mcp_server, mock_pymisp
+    ):
+        mock_pymisp.get_galaxy.return_value = dict(
+            SAMPLE_GALAXY_WITH_CLUSTERS
+        )
+        result = await mcp_server.call_tool(
             "get_galaxy",
-            {"galaxy_id": 1, "with_clusters": False},
+            {"galaxy_id": 1, "with_clusters": True},
         )
-        call_kwargs = (
-            mock_pymisp.get_galaxy.call_args[1]
+        [payload] = _payloads(result)
+        assert payload["GalaxyCluster"][0]["value"] == "APT28"
+
+    @pytest.mark.asyncio
+    async def test_error_passes_through(
+        self, mcp_server, mock_pymisp
+    ):
+        error = {"errors": [404, {"message": "Invalid galaxy"}]}
+        mock_pymisp.get_galaxy.return_value = error
+        result = await mcp_server.call_tool(
+            "get_galaxy", {"galaxy_id": 999}
         )
-        assert call_kwargs["withCluster"] is False
+        assert _payloads(result) == [error]
 
 
 class TestSearchGalaxyClusters:
@@ -103,9 +140,31 @@ class TestSearchGalaxyClusters:
         mock_pymisp.search_galaxy_clusters.assert_called_once_with(
             galaxy=1,
             searchall="APT28",
-            context=None,
+            context="all",
             pythonify=False,
         )
+
+    @pytest.mark.asyncio
+    async def test_default_context_passes_pymisp_validation(
+        self, mcp_server, mock_pymisp
+    ):
+        """Drive the real PyMISP method: it rejects any
+        context outside its allow-list before sending."""
+        internals = MagicMock()
+        internals.global_pythonify = False
+        internals._check_json_response.return_value = (
+            SAMPLE_CLUSTER
+        )
+        mock_pymisp.search_galaxy_clusters.side_effect = (
+            lambda **kwargs: PyMISP.search_galaxy_clusters(
+                internals, **kwargs
+            )
+        )
+        await mcp_server.call_tool(
+            "search_galaxy_clusters",
+            {"galaxy_id": 1, "search_term": "APT28"},
+        )
+        internals._prepare_request.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_search_without_term(

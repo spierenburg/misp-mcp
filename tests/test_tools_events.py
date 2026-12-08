@@ -213,7 +213,7 @@ class TestGetEvent:
         )
 
     @pytest.mark.asyncio
-    async def test_get_with_correlations_uses_search(
+    async def test_get_with_sightings_uses_search(
         self, mcp_server, mock_pymisp
     ):
         mock_pymisp.search.return_value = [SAMPLE_EVENT]
@@ -221,11 +221,26 @@ class TestGetEvent:
             "get_event",
             {
                 "event_id": 1,
-                "include_correlations": True,
+                "include_sightings": True,
             },
         )
         mock_pymisp.search.assert_called_once()
         mock_pymisp.get_event.assert_not_called()
+        call_kwargs = mock_pymisp.search.call_args[1]
+        assert call_kwargs["controller"] == "events"
+        assert call_kwargs["include_sightings"] is True
+        assert "include_correlations" not in call_kwargs
+
+    @pytest.mark.asyncio
+    async def test_no_correlation_flag(self, mcp_server):
+        """events/restSearch ignores includeCorrelations;
+        search_attributes is the tool that honours it."""
+        tools = await mcp_server.list_tools()
+        [get_event] = [t for t in tools if t.name == "get_event"]
+        assert (
+            "include_correlations"
+            not in get_event.inputSchema["properties"]
+        )
 
 
 class TestGetAttribute:

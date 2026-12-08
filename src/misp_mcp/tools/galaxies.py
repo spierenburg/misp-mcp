@@ -31,31 +31,36 @@ def register(mcp, get_client):
     @mcp.tool()
     def get_galaxy(
         galaxy_id: int,
-        with_clusters: bool = True,
+        with_clusters: bool = False,
     ) -> dict:
-        """Get a specific galaxy with its clusters.
+        """Get a specific galaxy, optionally with its clusters.
 
-        Returns the galaxy definition and optionally all its
-        clusters (e.g. all threat actors in the threat-actor
-        galaxy).
+        Returns the galaxy definition. Clusters are left out
+        unless requested: large galaxies hold hundreds of
+        them (the threat-actor galaxy is several MB). To find
+        specific entries, use search_galaxy_clusters.
 
         Args:
             galaxy_id: The galaxy ID to retrieve
-            with_clusters: Include clusters (default True)
+            with_clusters: Include every cluster (default
+                False)
         """
         client = get_client()
+        # galaxies/view always returns every cluster, and
+        # PyMISP's withCluster only filters pythonified
+        # results, so the clusters are dropped here.
         result = client.get_galaxy(
-            galaxy_id,
-            withCluster=with_clusters,
-            pythonify=False,
+            galaxy_id, pythonify=False
         )
+        if not with_clusters and isinstance(result, dict):
+            result.pop("GalaxyCluster", None)
         return result
 
     @mcp.tool()
     def search_galaxy_clusters(
         galaxy_id: int,
         search_term: str | None = None,
-        context: str | None = None,
+        context: str = "all",
     ) -> dict:
         """Search clusters within a specific galaxy.
 
@@ -67,7 +72,9 @@ def register(mcp, get_client):
             galaxy_id: The galaxy ID to search within
             search_term: Text to search for in cluster names,
                 descriptions, and synonyms
-            context: Additional context filter
+            context: Which clusters to search: all,
+                default, custom, org, orgc or deleted
+                (default all)
         """
         client = get_client()
         result = client.search_galaxy_clusters(

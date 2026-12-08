@@ -8,14 +8,20 @@ def register(mcp, get_client):
     def search_feeds(
         value: str | None = None,
     ) -> list[dict]:
-        """Search MISP feeds.
+        """List MISP feeds, or find the cached feeds that
+        contain an indicator.
 
         Feeds are external sources of threat intelligence
         that MISP can pull data from (OSINT feeds, commercial
         feeds, other MISP instances).
 
+        Without a value, lists every configured feed. With a
+        value, searches the feed caches and returns the
+        feeds whose cached data contains it.
+
         Args:
-            value: Search term to filter feeds by name or URL
+            value: Indicator to look up in the feed caches
+                (IP, domain, hash, URL); not a feed name
         """
         client = get_client()
         if value:

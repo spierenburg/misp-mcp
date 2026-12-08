@@ -16,16 +16,32 @@ def register(mcp, get_client):
         (tlp:white), galaxies (misp-galaxy:threat-actor=
         "APT28"), and custom tags.
 
+        The name is matched in full unless it contains %
+        wildcards: "tlp" finds nothing, "%tlp%" finds every
+        tag containing "tlp". MISP also returns galaxy tags
+        whose cluster value or synonym matches the name.
+
         Args:
-            tagname: Tag name or partial name to search for
-            strict: If True, match tag name exactly
+            tagname: Tag name; use % wildcards for a
+                partial match
+            strict: Only return tags named exactly tagname,
+                dropping galaxy tags matched by cluster
+                value or synonym
         """
         client = get_client()
+        # MISP 2.5 matches a tag named "1" when
+        # strict_tagname is true, so strict is applied here.
         result = client.search_tags(
             tagname=tagname,
-            strict_tagname=strict,
+            strict_tagname=False,
             pythonify=False,
         )
+        if strict and isinstance(result, list):
+            return [
+                t
+                for t in result
+                if t.get("Tag", {}).get("name") == tagname
+            ]
         return result
 
     @mcp.tool()

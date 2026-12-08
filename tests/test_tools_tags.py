@@ -1,5 +1,7 @@
 """Tests for tag and taxonomy tools."""
 
+import json
+
 import pytest
 
 
@@ -9,6 +11,23 @@ SAMPLE_TAGS = {
         {"id": "2", "name": "tlp:green"},
     ]
 }
+
+# Shape of a real tags/search reply: a non-strict name
+# also matches galaxy tags through cluster values.
+SAMPLE_TAG_SEARCH = [
+    {"Tag": {"id": "6210", "name": "APT28"}},
+    {
+        "Tag": {
+            "id": "10507",
+            "name": 'misp-galaxy:threat-actor="APT28"',
+        },
+        "GalaxyCluster": {"value": "APT28"},
+    },
+]
+
+
+def _payloads(result):
+    return [json.loads(c.text) for c in result]
 
 SAMPLE_TAXONOMIES = [
     {"Taxonomy": {"id": "1", "namespace": "tlp"}},
@@ -49,18 +68,57 @@ class TestSearchTags:
         )
 
     @pytest.mark.asyncio
-    async def test_strict_search(
+    async def test_strict_does_not_send_strict_flag(
         self, mcp_server, mock_pymisp
     ):
-        mock_pymisp.search_tags.return_value = SAMPLE_TAGS
+        mock_pymisp.search_tags.return_value = (
+            SAMPLE_TAG_SEARCH
+        )
         await mcp_server.call_tool(
             "search_tags",
-            {"tagname": "tlp:white", "strict": True},
+            {"tagname": "APT28", "strict": True},
         )
         call_kwargs = (
             mock_pymisp.search_tags.call_args[1]
         )
-        assert call_kwargs["strict_tagname"] is True
+        assert call_kwargs["strict_tagname"] is False
+
+    @pytest.mark.asyncio
+    async def test_strict_keeps_only_exact_name(
+        self, mcp_server, mock_pymisp
+    ):
+        mock_pymisp.search_tags.return_value = (
+            SAMPLE_TAG_SEARCH
+        )
+        result = await mcp_server.call_tool(
+            "search_tags",
+            {"tagname": "APT28", "strict": True},
+        )
+        assert _payloads(result) == [SAMPLE_TAG_SEARCH[0]]
+
+    @pytest.mark.asyncio
+    async def test_non_strict_returns_all_matches(
+        self, mcp_server, mock_pymisp
+    ):
+        mock_pymisp.search_tags.return_value = (
+            SAMPLE_TAG_SEARCH
+        )
+        result = await mcp_server.call_tool(
+            "search_tags", {"tagname": "APT28"}
+        )
+        assert _payloads(result) == SAMPLE_TAG_SEARCH
+
+    @pytest.mark.asyncio
+    async def test_strict_error_passes_through(
+        self, mcp_server, mock_pymisp
+    ):
+        error = {"errors": [403, {"message": "Forbidden"}]}
+        mock_pymisp.search_tags.return_value = error
+        result = await mcp_server.call_tool(
+            "search_tags",
+            {"tagname": "APT28", "strict": True},
+        )
+        assert _payloads(result) == [error]
 
 
 class TestListTaxonomies:

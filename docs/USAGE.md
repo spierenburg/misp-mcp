@@ -66,12 +66,11 @@ Lightweight event metadata search. Faster than `search_events` when you only nee
 
 #### `get_event`
 
-Retrieve a specific event by ID with full details.
+Retrieve a specific event by ID with full details, including related events. For the correlations of each attribute, use `search_attributes` with `eventid` and `include_correlations`.
 
 | Parameter | Type | Description |
 |---|---|---|
 | `event_id` | int | **Required.** Event ID |
-| `include_correlations` | bool | Include correlated attributes |
 | `include_sightings` | bool | Include sighting data |
 
 ---
@@ -152,10 +151,12 @@ Retrieve a specific object by ID with all its attributes.
 
 Search tags by name. Tags classify events and attributes using standardised vocabularies.
 
+The name is matched in full unless it contains `%` wildcards: `tlp` finds nothing, `%tlp%` finds every tag containing `tlp`. MISP also returns galaxy tags whose cluster value or synonym matches the name.
+
 | Parameter | Type | Description |
 |---|---|---|
-| `tagname` | string | **Required.** Tag name or partial name |
-| `strict` | bool | Exact match (default: false) |
+| `tagname` | string | **Required.** Tag name; use `%` wildcards for a partial match |
+| `strict` | bool | Only return tags named exactly `tagname`, dropping galaxy tags matched by cluster value or synonym (default: false) |
 
 **Example prompts:**
 - "What TLP tags are available in MISP?"
@@ -202,12 +203,12 @@ Search MISP galaxies — knowledge bases of threat actors, malware families, ATT
 
 #### `get_galaxy`
 
-Get a specific galaxy with its clusters.
+Get a specific galaxy, optionally with its clusters. Large galaxies hold hundreds of clusters (the threat-actor galaxy is several MB), so use `search_galaxy_clusters` to find specific entries.
 
 | Parameter | Type | Description |
 |---|---|---|
 | `galaxy_id` | int | **Required.** Galaxy ID |
-| `with_clusters` | bool | Include clusters (default: true) |
+| `with_clusters` | bool | Include every cluster (default: false) |
 
 ---
 
@@ -219,7 +220,7 @@ Search within a specific galaxy for individual entries (e.g. specific threat act
 |---|---|---|
 | `galaxy_id` | int | **Required.** Galaxy ID to search within |
 | `search_term` | string | Text to search in names, descriptions, synonyms |
-| `context` | string | Additional context filter |
+| `context` | string | Which clusters to search: `all`, `default`, `custom`, `org`, `orgc` or `deleted` (default: `all`) |
 
 **Example prompts:**
 - "Search the threat actor galaxy for APT28"
@@ -232,11 +233,11 @@ Search within a specific galaxy for individual entries (e.g. specific threat act
 
 #### `search_feeds`
 
-Search or list configured threat intelligence feeds.
+List configured threat intelligence feeds, or find the cached feeds that contain an indicator.
 
 | Parameter | Type | Description |
 |---|---|---|
-| `value` | string | Search term (omit to list all feeds) |
+| `value` | string | Indicator (IP, domain, hash, URL) to look up in the feed caches; not a feed name. Omit to list all feeds |
 
 ---
 

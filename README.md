@@ -87,7 +87,7 @@ misp-mcp
 - `search_galaxy_clusters` - Search within a specific galaxy
 
 ### Feeds
-- `search_feeds` - Search/list configured threat intelligence feeds
+- `search_feeds` - List feeds, or find the cached feeds that contain an indicator
 
 ## License
 

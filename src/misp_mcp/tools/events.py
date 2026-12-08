@@ -1,6 +1,5 @@
 """Event, attribute, and object search tools."""
 
-from pymisp import PyMISP
 
 
 def register(mcp, get_client):
@@ -303,25 +302,25 @@ def register(mcp, get_client):
     @mcp.tool()
     def get_event(
         event_id: int,
-        include_correlations: bool = False,
         include_sightings: bool = False,
     ) -> dict:
         """Get a specific MISP event by ID.
 
         Returns the full event with all attributes, objects,
-        tags, and metadata.
+        tags, metadata, and related events. For the
+        correlations of each attribute, use
+        search_attributes with eventid and
+        include_correlations=True.
 
         Args:
             event_id: The event ID to retrieve
-            include_correlations: Include correlation data
             include_sightings: Include sighting data
         """
         client = get_client()
-        if include_correlations or include_sightings:
+        if include_sightings:
             result = client.search(
                 controller="events",
                 eventid=event_id,
-                include_correlations=include_correlations,
                 include_sightings=include_sightings,
                 limit=1,
             )
